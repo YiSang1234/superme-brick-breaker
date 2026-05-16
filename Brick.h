@@ -4,17 +4,17 @@
 class Brick {
 private:
     Rectangle rect;
-    Color color;       // 补上颜色
+    Color color;
     bool active;
-    int scoreValue;
-
+    int score;
 public:
-    Brick();
-    Brick(float x, float y, float w, float h, Color c, int score);  // 修正构造
-
+    Brick() = default;
+    Brick(float x, float y, float w, float h, Color c, int s);
     bool IsActive() const;
     void SetActive(bool a);
     Rectangle GetRect() const;
     int GetScoreValue() const;
+    Color GetColor() const { return color; }
+    void SetColor(Color c) { color = c; }
     void Draw() const;
 };

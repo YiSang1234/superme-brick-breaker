@@ -1,89 +1,82 @@
 #include "Ball.h"
 #include <cmath>
+#include <algorithm>
 
-Ball::Ball(Vector2 pos, Vector2 sp, float r) {
-    position = pos;
-    speed = sp;
-    radius = r;
+inline float Clamp(float value, float min, float max) {
+    if (value < min) return min;
+    if (value > max) return max;
+    return value;
 }
 
-void Ball::Move() {
-    position.x += speed.x;
-    position.y += speed.y;
-}
+Ball::Ball(Vector2 p, Vector2 v, float r) : pos(p), vel(v), radius(r) {}
+void Ball::Reset(Vector2 np, Vector2 nv) { pos = np; vel = nv; }
+void Ball::Move(float m) { pos.x += vel.x * m; pos.y += vel.y * m; }
 
-void Ball::Draw() {
-    DrawCircleV(position, radius, RED);
-}
-
-void Ball::BounceEdge(int screenWidth, int screenHeight) {
-    // 左右墙
-    if (position.x - radius <= 0 || position.x + radius >= screenWidth) {
-        speed.x *= -1;
-        if (position.x - radius <= 0) position.x = radius;
-        else position.x = screenWidth - radius;
+void Ball::BounceEdge(int w, int h) {
+    if (pos.x - radius <= 0 || pos.x + radius >= w) {
+        vel.x *= -1;
+        if (pos.x < radius) pos.x = radius;
+        if (pos.x > w - radius) pos.x = w - radius;
     }
-    // 顶墙
-    if (position.y - radius <= 0) {
-        speed.y *= -1;
-        position.y = radius;
+    if (pos.y - radius <= 0) {
+        vel.y *= -1;
+        pos.y = radius;
     }
 }
 
-bool Ball::CheckBottomDeath(int screenHeight) {
-    return position.y + radius >= screenHeight;
-}
-
-// ==========================
-// ? 完美挡板碰撞（防穿模+带角度反弹）
-// ==========================
-void Ball::CheckPaddleCollision(Rectangle paddle) {
-    if (!CheckCollisionCircleRec(position, radius, paddle)) return;
-
-    // 只允许球向下运动时反弹（防止反复粘球）
-    if (speed.y > 0) {
-        // 计算碰撞点相对于挡板中心的偏移量
-        float hitOffset = position.x - (paddle.x + paddle.width / 2);
-        float maxOffset = paddle.width / 2;
-
-        // 水平速度由碰撞位置决定（越靠边角度越斜）
-        speed.x = (hitOffset / maxOffset) * 6.0f;
-        speed.y = -fabs(speed.y); // 强制向上
-
-        // 防穿模：把球挪到挡板上方
-        position.y = paddle.y - radius - 1;
-    }
-}
-
-// ==========================
-// ? 完美砖块碰撞（防穿模+正确方向）
-// ==========================
-bool Ball::CheckBrickCollision(Rectangle brick) {
-    if (!CheckCollisionCircleRec(position, radius, brick)) return false;
-
-    // 计算碰撞方向：上下 / 左右
-    float dx = position.x - (brick.x + brick.width / 2);
-    float dy = position.y - (brick.y + brick.height / 2);
-
-    if (fabs(dx) > fabs(dy)) {
-        speed.x *= -1; // 左右反弹
-    } else {
-        speed.y *= -1; // 上下反弹
-    }
-
+bool Ball::CheckPaddleCollision(Rectangle r) {
+    if (!CheckCollisionCircleRec(pos, radius, r) || vel.y < 0) return false;
+    vel.y = -fabs(vel.y);
+    float hit = (pos.x - (r.x + r.width/2)) / (r.width/2);
+    vel.x = hit * 5.0f;
+    pos.y = r.y - radius - 1;
     return true;
 }
 
-void Ball::Reset(Vector2 pos, Vector2 sp) {
-    position = pos;
-    speed = sp;
+bool Ball::CheckBrickCollision(Rectangle r) {
+    if (!CheckCollisionCircleRec(pos, radius, r)) return false;
+
+    float closestX = Clamp(pos.x, r.x, r.x + r.width);
+    float closestY = Clamp(pos.y, r.y, r.y + r.height);
+    float dx = pos.x - closestX;
+    float dy = pos.y - closestY;
+    float distSq = dx * dx + dy * dy;
+
+    if (distSq < 0.0001f) {
+        if (fabsf(vel.y) > fabsf(vel.x)) {
+            if (vel.y > 0) { pos.y = r.y - radius; vel.y *= -1; }
+            else           { pos.y = r.y + r.height + radius; vel.y *= -1; }
+        } else {
+            if (vel.x > 0) { pos.x = r.x - radius; vel.x *= -1; }
+            else           { pos.x = r.x + r.width + radius; vel.x *= -1; }
+        }
+        return true;
+    }
+
+    float dist = sqrtf(distSq);
+    float overlap = radius - dist;
+    float nx = dx / dist;
+    float ny = dy / dist;
+
+    pos.x += nx * overlap;
+    pos.y += ny * overlap;
+
+    float dot = vel.x * nx + vel.y * ny;
+    if (dot < 0) {
+        vel.x -= 2 * dot * nx;
+        vel.y -= 2 * dot * ny;
+    }
+    return true;
 }
 
-// ==========================
-// ?? 碰撞调试可视化
-// ==========================
-void Ball::DrawCollisionDebug() const {
-    DrawCircleLines(position.x, position.y, radius, SKYBLUE);
-    DrawPixelV(position, YELLOW);
-    DrawLineV(position, { position.x + speed.x*4, position.y + speed.y*4 }, LIME);
+bool Ball::CheckBottomDeath(int h) {
+    return pos.y + radius >= h;
+}
+
+void Ball::Draw() const {
+    DrawCircleV(pos, radius, RED);
+}
+
+void Ball::DrawAsClone() const {
+    DrawCircleV(pos, radius, SKYBLUE);
 }

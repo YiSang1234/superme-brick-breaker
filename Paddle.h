@@ -6,9 +6,9 @@ private:
     Rectangle rect;
     float speed;
 public:
-    Paddle(float x, float y, float w, float h, float spd);
-    void Move(int screenWidth);
-    void SetSpeed(float spd);
-    Rectangle GetRect() const;
+    Paddle(float x, float y, float w, float h, float s);
+    void Move(int screenW);
+    void SetScale(float scale);
+    Rectangle GetRect() const { return rect; }
     void Draw() const;
 };
